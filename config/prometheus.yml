@@ -1,0 +1,80 @@
+# Configuracion global de recoleccion y evaluacion de Prometheus
+global:
+  scrape_interval: 15s      # Frecuencia de lectura de metricas en cada target
+  evaluation_interval: 15s  # Frecuencia de evaluacion de reglas de alerta
+
+# Definicion de trabajos (jobs) y origenes de datos monitoreados
+scrape_configs:
+  # Monitoreo del propio servidor Prometheus
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          capa: 'observabilidad'
+
+  # Metricas de sistema operativo (CPU, RAM, disco, red) via Node Exporter
+  - job_name: 'node_exporter'
+    static_configs:
+      - targets: ['localhost:9100']
+        labels:
+          capa: 'infraestructura'
+          servidor: 'ec2-andysmotors'
+
+  # Metricas del motor PostgreSQL (conexiones, locks, transacciones)
+  - job_name: 'postgres_exporter'
+    static_configs:
+      - targets: ['localhost:9187']
+        labels:
+          capa: 'datos'
+          servicio: 'postgres'
+
+  # Metricas del balanceador de carga de borde (HAProxy)
+  - job_name: 'haproxy'
+    static_configs:
+      - targets: ['localhost:8404']
+        labels:
+          capa: 'borde'
+          servicio: 'haproxy'
+
+  # Metricas de aplicacion y negocio de los 6 microservicios de AndysMotors
+  - job_name: 'andys_web'
+    static_configs:
+      - targets: ['localhost:8081']
+        labels:
+          capa: 'aplicacion'
+          servicio: 'web'
+
+  - job_name: 'andys_stock'
+    static_configs:
+      - targets: ['localhost:8082']
+        labels:
+          capa: 'aplicacion'
+          servicio: 'stock'
+
+  - job_name: 'andys_agenda'
+    static_configs:
+      - targets: ['localhost:8083']
+        labels:
+          capa: 'aplicacion'
+          servicio: 'agenda'
+
+  - job_name: 'andys_crm'
+    static_configs:
+      - targets: ['localhost:8084']
+        labels:
+          capa: 'aplicacion'
+          servicio: 'crm'
+
+  - job_name: 'andys_pagos'
+    static_configs:
+      - targets: ['localhost:8085']
+        labels:
+          capa: 'aplicacion'
+          servicio: 'pagos'
+
+  - job_name: 'andys_gateway'
+    static_configs:
+      - targets: ['localhost:8086']
+        labels:
+          capa: 'aplicacion'
+          servicio: 'gateway'

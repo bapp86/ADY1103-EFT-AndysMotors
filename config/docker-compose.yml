@@ -1,0 +1,54 @@
+# Stack de observabilidad Open Source para AndysMotors (Prometheus, Grafana y Exporters)
+services:
+
+  # 1. Node Exporter: expone metricas de hardware y SO de la instancia EC2 en el puerto 9100
+  node-exporter:
+    image: prom/node-exporter:latest           # Imagen oficial estable de Prometheus Node Exporter
+    container_name: obs-node-exporter          # Nombre fijo para identificacion y trazabilidad
+    network_mode: host                         # Comparte la red del host para exponer localhost:9100 directamente
+    pid: host                                  # Permite leer metricas reales de procesos del sistema operativo
+    restart: unless-stopped                    # Reinicio automatico ante caidas o reinicio de la EC2
+    volumes:
+      - /:/host:ro,rslave                      # Monta el sistema de archivos raiz en solo lectura para medir disco/CPU
+    command:
+      - '--path.rootfs=/host'                  # Indica al exporter la ruta montada del sistema raiz del host
+
+  # 2. Postgres Exporter: extrae metricas internas de PostgreSQL (conexiones, locks, queries) en el puerto 9187
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest  # Imagen oficial mantenida por la comunidad Prometheus
+    container_name: obs-postgres-exporter                # Nombre fijo del contenedor exporter de BD
+    network_mode: host                                   # Permite conectarse a PostgreSQL en localhost:5432
+    restart: unless-stopped                              # Garantiza continuidad de recoleccion de metricas de BD
+    environment:
+      # Cadena de conexion hacia la base de datos de AndysMotors (sin SSL en red local de laboratorio)
+      DATA_SOURCE_NAME: "postgresql://andysadmin:bpainemilla@localhost:5432/andysmotors?sslmode=disable"
+
+  # 3. Prometheus: motor de recoleccion (scraping), almacenamiento TSDB y consultas PromQL en el puerto 9090
+  prometheus:
+    image: prom/prometheus:latest              # Imagen oficial del servidor Prometheus
+    container_name: obs-prometheus             # Nombre fijo del contenedor principal de metricas
+    network_mode: host                         # Acceso directo a todos los targets locales (8081-8086, 8404, 9100, 9187)
+    restart: unless-stopped                    # Mantiene activo el servicio de monitoreo continuo
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro  # Archivo de configuracion de targets en solo lectura
+      - prometheus_data:/prometheus                         # Volumen persistente para no perder series temporales
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'      # Ruta interna del archivo de configuracion
+      - '--storage.tsdb.retention.time=15d'                 # Politica de rotacion y retencion de datos a 15 dias
+
+  # 4. Grafana: plataforma de visualizacion para los dashboards ejecutivos y tecnicos en el puerto 3000
+  grafana:
+    image: grafana/grafana:latest              # Imagen oficial de Grafana OSS
+    container_name: obs-grafana                # Nombre fijo del contenedor de visualizacion
+    network_mode: host                         # Expone la interfaz web directamente en el puerto 3000 de la EC2
+    restart: unless-stopped                    # Asegura disponibilidad de los tableros tras reinicios
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin           # Usuario administrador inicial para el entorno de laboratorio
+      - GF_SECURITY_ADMIN_PASSWORD=admin       # Contrasena inicial de acceso (cambiar en entornos productivos)
+    volumes:
+      - grafana_data:/var/lib/grafana          # Volumen persistente para conservar dashboards y datasources
+
+# Volumenes gestionados por Docker para persistencia de datos historicos y configuracion de paneles
+volumes:
+  prometheus_data:                             # Almacenamiento de bloques TSDB de Prometheus
+  grafana_data:                                # Base de datos interna SQLite de Grafana (tableros y alertas)
